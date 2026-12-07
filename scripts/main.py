@@ -1,7 +1,7 @@
 import ollama
 from datastore import ChromaVectorStore
 
-question = input("Please ask question: ")
+question = input("Please ask question:")
 store = ChromaVectorStore()
 results = store.search(question, n_results= 4)
 
