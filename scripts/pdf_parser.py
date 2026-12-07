@@ -7,27 +7,16 @@ from pypdf import PdfReader
 
 
 def normalize_text(text: str) -> str:
-    text = text.replace("\x00", " ")
-    text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    return text.strip()
+    text = re.sub(r"[ \t]+", " ", text.replace("\x00", " "))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def parse_pdf(pdf_path: Path) -> list[dict[str, object]]:
-    reader = PdfReader(str(pdf_path))
     pages = []
-
-    for page_number, page in enumerate(reader.pages, start=1):
+    for page_number, page in enumerate(PdfReader(str(pdf_path)).pages, start=1):
         text = normalize_text(page.extract_text() or "")
         if text:
-            pages.append(
-                {
-                    "text": text,
-                    "page": page_number,
-                    "source": pdf_path.name,
-                }
-            )
-
+            pages.append({"text": text, "page": page_number, "source": pdf_path.name})
     return pages
 
 
@@ -41,8 +30,7 @@ def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200) -> list[st
     start = 0
     while start < len(text):
         end = min(start + chunk_size, len(text))
-        chunk = text[start:end].strip()
-        if chunk:
+        if chunk := text[start:end].strip():
             chunks.append(chunk)
         if end == len(text):
             break
@@ -64,22 +52,20 @@ def prepare_pdf(
     jsonl_path = output_dir / f"{stem}.jsonl"
     text_path = output_dir / f"{stem}.txt"
 
-    records = []
-    text_parts = []
-    chunk_number = 0
+    records, text_parts = [], []
 
     for page in pages:
+        page_number = page["page"]
         page_text = str(page["text"])
         text_parts.append(f"\n\n--- Page {page['page']} ---\n\n{page_text}")
 
         for chunk in chunk_text(page_text, chunk_size, overlap):
-            chunk_number += 1
             records.append(
                 {
-                    "id": f"{stem}-chunk-{chunk_number:05d}",
+                    "id": f"{stem}-chunk-{len(records) + 1:05d}",
                     "text": chunk,
                     "source": pdf_path.name,
-                    "page": page["page"],
+                    "page": page_number,
                 }
             )
 
@@ -97,7 +83,7 @@ def main() -> None:
         "pdf",
         nargs="?",
         type=Path,
-        default=Path("data/raw/bhagavad-gita-in-english-source-file.pdf"),
+        default=Path("data/raw/gita_raw_source_file.pdf"),
         help="PDF file to process",
     )
     parser.add_argument(

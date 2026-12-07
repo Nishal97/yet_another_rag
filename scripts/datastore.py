@@ -27,6 +27,24 @@ class ChromaVectorStore:
 		ids: Sequence[str] | None = None,
 	) -> list[str]:
 		"""Add documents and return their IDs. Chroma generates embeddings."""
+		return self._write_documents(documents, metadatas, ids, replace=False)
+
+	def upsert_documents(
+		self,
+		documents: Sequence[str],
+		metadatas: Sequence[dict[str, Any]] | None = None,
+		ids: Sequence[str] | None = None,
+	) -> list[str]:
+		"""Insert documents or replace them when their IDs already exist."""
+		return self._write_documents(documents, metadatas, ids, replace=True)
+
+	def _write_documents(
+		self,
+		documents: Sequence[str],
+		metadatas: Sequence[dict[str, Any]] | None,
+		ids: Sequence[str] | None,
+		replace: bool,
+	) -> list[str]:
 		if not documents:
 			return []
 		if metadatas is not None and len(metadatas) != len(documents):
@@ -35,7 +53,8 @@ class ChromaVectorStore:
 			raise ValueError("ids must have the same length as documents")
 
 		document_ids = list(ids) if ids is not None else [str(uuid4()) for _ in documents]
-		self.collection.add(
+		write = self.collection.upsert if replace else self.collection.add
+		write(
 			ids=document_ids,
 			documents=list(documents),
 			metadatas=list(metadatas) if metadatas is not None else None,
