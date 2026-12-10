@@ -1,6 +1,5 @@
 import gradio as gr 
 import ollama
-
 from datastore import ChromaVectorStore
 
 store = ChromaVectorStore()

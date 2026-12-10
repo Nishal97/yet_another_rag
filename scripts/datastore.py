@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -28,6 +30,41 @@ class ChromaVectorStore:
 	) -> list[str]:
 		"""Add documents and return their IDs. Chroma generates embeddings."""
 		return self._write_documents(documents, metadatas, ids, replace=False)
+
+	def upsert_records_json(self, records_path: str | Path) -> int:
+		"""Load Gita records JSON and upsert each record into the collection."""
+		path = Path(records_path)
+		with path.open(encoding="utf-8") as file:
+			records = json.load(file)
+
+		if not isinstance(records, list):
+			raise ValueError(f"{path} must contain a JSON array")
+
+		documents: list[str] = []
+		ids: list[str] = []
+		metadatas: list[dict[str, Any]] = []
+
+		for index, record in enumerate(records):
+			if not isinstance(record, dict):
+				raise ValueError(f"record {index} in {path} must be a JSON object")
+			if not isinstance(record.get("id"), str):
+				raise ValueError(f"record {index} in {path} must have a string id")
+			if not isinstance(record.get("document"), str):
+				raise ValueError(f"record {index} in {path} must have a string document")
+
+			metadata = record.get("metadata")
+			if not isinstance(metadata, dict):
+				raise ValueError(f"record {index} in {path} must have an object metadata")
+
+			documents.append(record["document"])
+			ids.append(record["id"])
+			metadatas.append({
+				**metadata,
+				"source": str(path),
+			})
+
+		self.upsert_documents(documents, metadatas, ids)
+		return len(documents)
 
 	def upsert_documents(
 		self,
