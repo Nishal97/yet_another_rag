@@ -113,6 +113,20 @@ class ChromaVectorStore:
 			where=where,
 		)
 
+	def get_record(self, record_id: str) -> dict[str, Any] | None:
+		"""Return one record by ID, or None when it is not in the collection."""
+		result = self.collection.get(
+			ids=[record_id],
+			include=["documents", "metadatas"],
+		)
+		if not result["ids"]:
+			return None
+		return {
+			"id": result["ids"][0],
+			"document": result["documents"][0],
+			"metadata": result["metadatas"][0],
+		}
+
 	def delete(self, ids: Sequence[str]) -> None:
 		"""Delete documents by ID."""
 		if ids:
